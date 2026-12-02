@@ -11,8 +11,8 @@ It never inserts or deletes rows, and it never changes any other column.
 pip install -r requirements.txt
 ```
 
-Copy `.env.example` to `.env` and fill in `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` in `.env`. These are the same keys as `ris_kpi_golden_new_logic_modular/.env`.
-Don't commit `.env`.
+Fill in `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` in `.env`. These are the same keys as `ris_kpi_golden_new_logic_modular/.env`.
+`.env` is committed with the values empty. After filling them in, run `git update-index --skip-worktree .env` once so git ignores your local values.
 
 ## Run (from this folder)
 
