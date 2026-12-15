@@ -65,3 +65,17 @@ python -m wfm_schedule_insert --snapshot file.csv    # use a downloaded copy ins
 **Dry push.** It runs the real INSERT, so type, NOT NULL and foreign key errors show up for every bad row, and then rolls back. The rows as the DB would store them are saved in `output/insert_dry_run_<ts>/would_insert.csv`. Only here, `survey_no` is sent as a preview (max + 1, ...), so that dry runs don't use up numbers of the DB sequence.
 
 **Live push.** All rows or none: one error rolls everything back. The inserted rows, with their new ids, are saved in `output/insert_push_<ts>/inserted_rows.csv`. To undo a push, delete those ids.
+
+# wfm_schedule_name_update
+
+Replaces the `<survey_no>` placeholder in `schedule_name` with the `survey_no` of the same row: `SS/020526/N/<survey_no>` becomes `SS/020526/N/3816`. It uses the `DB_*` settings in `.env` and reads everything from the DB, no CSV or S3 file.
+
+```
+python -m wfm_schedule_name_update                   # 1. dry run (default): updates, then rolls back
+python -m wfm_schedule_name_update --dry-run false   # 2. live run: asks you to type UPDATE, then commits
+```
+
+- Only rows that contain the placeholder are changed: `schedule_name`, and `updated_at = now()`. Running it again changes nothing.
+- It stops without writing if a row has no `survey_no`, or if two rows would get the same name.
+- All rows or none: if the updated rows are not exactly the planned ones, everything is rolled back.
+- The old and new names are saved in `output/name_dry_run_<ts>/would_update.csv` and `output/name_push_<ts>/backup_old_values.csv`.
