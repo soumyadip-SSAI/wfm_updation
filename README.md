@@ -42,3 +42,26 @@ To undo a push: `python -m wfm_schedule_update --csv output/push_<ts>/backup_old
 | `plan.py` | changed / unchanged / not-in-DB / invalid |
 | `report.py` | console summary, dry-run CSVs, backup |
 | `cli.py` | arguments, dry run vs push, transaction |
+
+# wfm_schedule_insert
+
+Inserts the rows of `06_wfm_survey_schedule_final 1.csv` that have no `id` into `wfm_survey_schedule`. Rows with an `id` are ignored, and existing rows are never changed.
+
+It uses the same `DB_*` settings in `.env` (set them to the DIC prod database), plus `INSERT_CSV` and `SNAPSHOT_CSV`. Reading S3 needs AWS credentials (`aws configure`, `AWS_*` environment variables or an instance role).
+
+```
+python -m wfm_schedule_insert                        # 1. dry push (default): inserts, then rolls back
+python -m wfm_schedule_insert --dry-run false        # 2. live push: asks you to type INSERT, then commits
+python -m wfm_schedule_insert --snapshot file.csv    # use a downloaded copy instead of S3
+```
+
+**Checks (both runs).** It reads the latest table export from S3 and compares it with the CSV and the DB.
+
+- A row whose `upc` + `survey_cycle` + `survey_phase` is already in the DB or in the S3 file is skipped, so running the live push twice does not add the rows twice.
+- If none of the ids in the S3 file are in the DB, it stops: `.env` probably points to the wrong database.
+
+**What is inserted.** Only the columns that have values in these rows are pushed. `id`, `survey_no`, `created_at` and `updated_at` are never pushed, even if the CSV has values in them: the DB sets them. Each run prints the pushed and the not pushed columns.
+
+**Dry push.** It runs the real INSERT, so type, NOT NULL and foreign key errors show up for every bad row, and then rolls back. The rows as the DB would store them are saved in `output/insert_dry_run_<ts>/would_insert.csv`. Only here, `survey_no` is sent as a preview (max + 1, ...), so that dry runs don't use up numbers of the DB sequence.
+
+**Live push.** All rows or none: one error rolls everything back. The inserted rows, with their new ids, are saved in `output/insert_push_<ts>/inserted_rows.csv`. To undo a push, delete those ids.
