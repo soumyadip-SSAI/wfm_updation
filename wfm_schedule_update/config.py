@@ -8,9 +8,10 @@ ENV_FILE = ROOT / ".env"
 OUTPUT_DIR = ROOT / "output"                            # dry-run plans and live-run backups
 
 KEY_COLUMN = "id"                  # rows are matched on this column
-UPDATE_COLUMN = "scheduled_date"   # the column taken from the CSV
-TIMESTAMP_COLUMN = "updated_at"    # set to the time of the update (now()) on every row whose scheduled_date changes
-DATE_FORMAT = "%Y-%m-%d"           # accepted format of scheduled_date in the CSV
+UPDATE_COLUMNS = ("scheduled_date",)  # default columns taken from the CSV (--columns to change)
+TIMESTAMP_COLUMN = "updated_at"    # set to the time of the update (now()) on every row that changes
+NEVER_UPDATED = (KEY_COLUMN, "created_at", TIMESTAMP_COLUMN, "survey_no")  # refused in --columns
+DATE_FORMAT = "%Y-%m-%d"           # accepted format of DATE columns in the CSV
 PAGE_SIZE = 1000                   # rows per SQL statement
 SAMPLE_ROWS = 10                   # rows printed per section
 

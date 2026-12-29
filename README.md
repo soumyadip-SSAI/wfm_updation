@@ -1,9 +1,9 @@
 # wfm_schedule_update
 
-Updates `wfm_survey_schedule.scheduled_date` in Postgres from `wfm_survey_schedule.csv`, matching rows on `id`.
-On every row whose `scheduled_date` changes, `updated_at` is set to the time of the update (`now()`).
+Updates columns of `wfm_survey_schedule` in Postgres from a CSV, matching rows on `id`. The default column is `scheduled_date`; `--columns` takes a comma-separated list.
+On every row where a column changes, `updated_at` is set to the time of the update (`now()`).
 Every row in one push gets the same timestamp.
-It never inserts or deletes rows, and it never changes any other column.
+It never inserts or deletes rows, and it never changes any other column. `id`, `created_at`, `updated_at` and `survey_no` are refused in `--columns`.
 
 ## Setup
 
@@ -20,19 +20,22 @@ Fill in `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` in `.env`. These are t
 python -m wfm_schedule_update                       # 1. dry run (default): read only, plan saved in output/dry_run_<ts>/
 python -m wfm_schedule_update --dry-run false       # 2. push: asks you to type UPDATE, then commits
 python -m wfm_schedule_update --csv other.csv       # another input file
+python -m wfm_schedule_update --csv f.csv --columns scheduled_date,schedule_name,actual_survey_date,notes
 ```
 
-**Dry run.** It reads the CSV and validates it: `id` must not be empty, `scheduled_date` must be `YYYY-MM-DD` or empty (empty becomes NULL), and the same id can't appear twice with different dates.
-It then casts the values to the DB column types and compares them with the DB, without writing anything.
-It writes three files:
+**Dry run.** It reads the CSV and validates it: `id` must not be empty, a column that is `date` in the DB must be `YYYY-MM-DD` or empty (an empty cell becomes NULL in every column), and the same id can't appear twice with different values.
+It then casts the values to the DB column types and compares them with the DB, without writing anything. It prints, per column, the cells to update and how many of them become NULL.
+It also compares every other CSV column with the DB (as text, `created_at` / `updated_at` left out) and lists the ones that differ; those are only reported, never written.
+It writes four files:
 
-- `to_update.csv`: id, db_value, new_value, db_updated_at
+- `to_update.csv`: id, column, db_value, new_value, db_updated_at (one row per cell)
 - `not_in_db.csv`
 - `invalid_rows.csv`
+- `other_columns_differ.csv`: id, column, db_value, csv_value
 
-**Push.** It builds the same plan inside one transaction and saves `output/push_<ts>/backup_old_values.csv`.
-It then updates only the rows whose value differs, setting `scheduled_date` and `updated_at = now()`. It commits only if the number of updated rows matches the plan exactly; otherwise it rolls back.
-To undo a push: `python -m wfm_schedule_update --csv output/push_<ts>/backup_old_values.csv --dry-run false`
+**Push.** It builds the same plan inside one transaction and saves `output/push_<ts>/backup_old_values.csv` (id + the columns, current DB values of the rows that change).
+It then updates, column by column, only the rows whose value differs, setting the column and `updated_at = now()`. It commits only if every column's count of updated rows matches the plan exactly; otherwise it rolls back.
+To undo a push: `python -m wfm_schedule_update --csv output/push_<ts>/backup_old_values.csv --columns <same columns> --dry-run false`
 
 | Module | Role |
 |---|---|
